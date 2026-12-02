@@ -16,7 +16,7 @@ jobs:
   build:
     name: Build and verify Shifa APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -27,12 +27,39 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
+      # Pin a known SDK command-line tools release instead of the default 16.0.
+      # Defer license acceptance and package installation to explicit steps below
+      # so failures are visible in the Actions log.
+      - name: Set up Android SDK command-line tools
         uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '11479570'
+          accept-android-sdk-licenses: false
+          packages: ''
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          set +o pipefail
+          yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --licenses
 
       - name: Install Android SDK packages
+        shell: bash
         run: |
-          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          set -Eeuo pipefail
+          sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Verify Android SDK installation
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test -d "$ANDROID_SDK_ROOT/platforms/android-35"
+          test -d "$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --list_installed
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
